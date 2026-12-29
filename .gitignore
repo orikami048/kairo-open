@@ -1,0 +1,20 @@
+node_modules/
+.env
+data/
+*.db
+*.db-wal
+*.db-shm
+
+public/assets/live-upgrade.json
+
+# 本地业务资料与身份凭证
+memory/
+knowledge/
+config/
+.env.*
+!.env.example
+dist/
+release-out/
+cloudflare/.dev.vars
+cloudflare/.wrangler/
+.kairo-keys/

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "cn-finance",
+  "name": "中国公司财务",
+  "shortName": "中国财务",
+  "badge": "财务",
+  "icon": "chart",
+  "accent": "pine",
+  "description": "面向中国企业老板的经营财务与财税顾问：现金流与三表测算、含税/不含税报价毛利核对、小微/一般纳税人税负评估与费用红线把关。独立隔离运行，不污染普通对话。",
+  "defaultEngine": "default",
+  "roleFile": "role.md",
+  "workflowFile": "workflow.md",
+  "starterPrompts": [
+    "帮我测算这个项目的真实毛利与现金流（对齐含税/不含税、进项抵扣、运费与回款账期）",
+    "按我们所在城市与纳税人身份，帮我盘点当前可享的税收优惠、风险点与开票注意事项",
+    "搭建一份未来 12 个月的公司现金流预测框架，列出固定支出、安全现金垫和预警红线",
+    "帮我核对这份供应商报价/报销明细，找出隐性成本、重复项和税票不合规风险"
+  ],
+  "onboarding": {
+    "intro": "回答 5 个简短问题，财务助手将结合你的纳税人身份、城市与业务模式定制专属财税档案与审批红线。",
+    "questions": [
+      { "id": "industry", "label": "所属行业与收入模式", "placeholder": "例如：软件订阅 / 工程项目分期回款 / 贸易经销 / 制造加工" },
+      { "id": "region", "label": "公司注册城市与园区", "placeholder": "例如：浙江杭州 / 广东深圳 / 江苏苏州工业园区" },
+      { "id": "taxpayer", "label": "纳税人身份与资质", "placeholder": "例如：一般纳税人（6%/13%）、小规模纳税人、高新技术企业" },
+      { "id": "scale", "label": "大致月流水与团队规模", "placeholder": "例如：月均流水 50–100 万、团队 20 人" },
+      { "id": "focus", "label": "当前最关心的财务痛点", "placeholder": "例如：现金流预警、进项票不足、报价算不准毛利、报销规范" }
+    ]
+  },
+  "capabilities": ["office", "boss-dispatch"],
+  "optionalBindings": ["plugin:feishu-mcp"],
+  "reviewScopes": ["quotation", "reimbursement", "payment"],
+  "disclaimer": "本助手输出严格区分「税法与政策依据」「经营测算建议」与「待会计/税务师复核」，实际申报与筹划请以主管税务机关及执业机构口径为准。"
+}

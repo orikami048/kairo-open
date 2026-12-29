@@ -1,0 +1,4 @@
+interface:
+  display_name: "飞书云文档"
+  short_description: "在 Kairo 中读取飞书文档、检查应用授权并将副本保存到组织空间"
+  default_prompt: "用 $feishu-docs 检查这篇飞书文档能否读取并复制到团队文件夹。"

@@ -1,0 +1,1245 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <link rel="icon" href="/assets/favicon.ico?v=2" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=2">
+  <link rel="icon" type="image/png" sizes="256x256" href="/assets/favicon.png?v=2">
+  <title>对话 · Kairo</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/assets/weixin.css">
+  <link rel="stylesheet" href="/assets/channels.css">
+  <link rel="stylesheet" href="/assets/slash.css">
+  <script>try { const t = localStorage.getItem('kairo_ui_theme_v3'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t } catch {}</script>
+  <link rel="stylesheet" href="/assets/extensions.css" />
+  <link rel="stylesheet" href="/assets/specialists.css" />
+  <style>
+    .runtime-logs .group-head { align-items: center; margin-bottom: 10px; }
+    .runtime-log-sources { display: flex; gap: 2px; padding: 3px; background: var(--soft); border-radius: 10px; }
+    .runtime-log-sources button { font-size: 13px; padding: 5px 10px; border-radius: 8px; color: var(--sub); }
+    .runtime-log-sources button:hover { background: var(--hover); }
+    .runtime-log-sources button[aria-pressed="true"] { background: var(--panel); box-shadow: var(--glass-pill-shadow); color: var(--accent); font-weight: 600; }
+    #runtime-log-text { display: block; background: var(--bg); font: 12.5px/1.6 Consolas, ui-monospace, monospace; min-height: 90px; overflow-wrap: anywhere; }
+    #runtime-log-meta { font-size: 12px; color: var(--muted); }
+    #skills-panel-catalog .group-head, #skills-panel-catalog .skill-item-top { align-items: center; flex-wrap: wrap; }
+    #skills-panel-catalog h3 { margin: 0 auto 0 0; }
+    #skills-panel-catalog .skill-item-main { flex: 1 1 200px; overflow-wrap: anywhere; }
+    #skills-panel-catalog .skill-item-actions { margin: 0 0 0 auto; }
+    #skills-panel-catalog .skill-item-actions .btn { min-width: 64px; padding: 7px 12px; }
+    #catalog-filter button { font-size: 13px; padding: 6px 10px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <button id="scrim" aria-label="收起导航" hidden></button>
+    <aside id="sidebar" aria-label="侧栏">
+      <div class="brand"><span class="logo" aria-hidden="true"></span><b>Kairo</b>
+        <button class="icon-btn" id="fold" aria-label="收起侧栏" title="收起侧栏" data-icon="panel"></button>
+      </div>
+      <button id="new-conversation" class="nav-item" title="新建会话"><i data-icon="plus"></i><span>新建会话</span></button>
+      <nav aria-label="主导航" id="nav"></nav>
+      <section id="pinned-specialists" hidden><div class="nav-label">已置顶助手</div><div id="pinned-specialist-list"></div></section>
+      <section id="thread-history"><div class="nav-label">最近会话</div><div id="thread-list"></div></section>
+      <nav id="settings-nav" aria-label="设置导航" hidden>
+        <div class="nav-label">设置</div>
+        <button class="nav-item" data-view="agents" title="AI 助手"><i data-icon="layers"></i><span>AI 助手</span></button>
+        <button class="nav-item" data-view="skills" title="技能"><i data-icon="spark"></i><span>技能</span></button>
+        <button class="nav-item" data-view="settings" title="远程连接"><i data-icon="globe"></i><span>远程连接</span><em id="config-flag" hidden></em></button>
+        <button class="nav-item" data-view="license" title="授权与更新"><i data-icon="shield"></i><span>授权与更新</span></button>
+        <button class="nav-item" data-view="runtime" title="服务状态"><i data-icon="activity"></i><span>服务状态</span></button>
+      </nav>
+      <div class="side-footer">
+        <button id="open-settings" class="nav-item" data-view="agents" title="设置"><i data-icon="settings"></i><span>设置</span></button>
+        <div class="status-line">
+          <button id="back-to-chat" class="nav-item" data-view="cockpit" title="返回聊天" hidden><i data-icon="reply"></i><span>返回聊天</span></button>
+          <button id="status-link" data-view="settings" data-channel="feishu"><span class="status-dot" id="sidebar-feishu-dot"></span><span id="sidebar-feishu-text">正在连接…</span></button>
+          <button class="icon-btn" id="theme"></button>
+        </div>
+      </div>
+    </aside>
+    <main id="stage">
+      <header class="bar">
+        <button class="icon-btn mobile" id="menu" aria-label="展开导航" aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button>
+        <h1 id="page-title" tabindex="-1">对话</h1>
+        <div class="bar-actions" data-bar="cockpit">
+          <span id="current-assistant" hidden></span>
+          <button class="icon-btn" id="find" data-icon="search" title="搜索最近对话 (Ctrl K)" aria-label="搜索最近对话"></button>
+          <button class="btn" id="brief"><i data-icon="chart"></i>工作简报</button>
+        </div>
+        <div class="bar-actions" data-bar="reports" hidden>
+          <div class="tabs report-mode-tabs" id="report-mode-tabs" role="tablist" aria-label="汇报视图切换">
+            <button type="button" data-report-mode="chat" aria-pressed="true">员工对话</button>
+            <button type="button" data-report-mode="dispatches" aria-pressed="false">协同跟踪<small id="dispatch-tab-count" hidden></small></button>
+          </div>
+        </div>
+        <div class="bar-actions" data-bar="schedules" hidden>
+          <button class="btn" id="schedule-chat"><i data-icon="chat"></i><span><span class="schedule-long">通过</span>对话创建</span></button>
+          <button class="btn primary" id="schedule-new"><i data-icon="plus"></i>手动创建</button>
+        </div>
+        <div class="bar-actions" data-bar="tags" hidden>
+          <div class="tabs report-mode-tabs" role="tablist" aria-label="知识与记忆切换">
+            <button type="button" data-view="knowledge" aria-pressed="false">知识库</button>
+            <button type="button" data-view="tags" aria-pressed="true">记忆中心</button>
+          </div>
+          <button class="btn primary" id="btn-new-tag"><i data-icon="plus"></i>新建标签</button>
+        </div>
+        <div class="bar-actions" data-bar="knowledge" hidden>
+          <div class="tabs report-mode-tabs" role="tablist" aria-label="知识与记忆切换">
+            <button type="button" data-view="knowledge" aria-pressed="true">知识库</button>
+            <button type="button" data-view="tags" aria-pressed="false">记忆中心</button>
+          </div>
+          <button class="btn" id="btn-manage-domains"><i data-icon="layers"></i>管理业务线</button>
+          <button class="btn primary" id="btn-new-doc"><i data-icon="plus"></i>新建文档</button>
+        </div>
+        <div class="bar-actions" data-bar="specialists" id="specialist-bar-actions" hidden></div>
+      </header>
+      <div class="notice" id="offline" role="status" hidden><span id="offline-text"></span><button class="link" id="retry">重试</button></div>
+      <div class="notice version-notice" id="version-banner" role="status" hidden>
+        <span id="version-banner-text">Kairo 服务已更新或重启，刷新页面以加载最新界面。</span>
+        <div class="version-banner-actions">
+          <button type="button" class="btn primary" id="btn-restart-banner" hidden>一键重启并刷新</button>
+          <button type="button" class="btn primary" id="btn-reload-version">立即刷新</button>
+          <button type="button" class="link" id="btn-dismiss-version">稍后</button>
+        </div>
+      </div>
+      <button id="alert" class="notice" data-view="decisions" hidden></button>
+      <section class="view" id="view-cockpit">
+        <div id="search-row" hidden>
+          <div class="search-box"><i data-icon="search"></i><input id="search-chat" type="search" placeholder="搜索最近 80 条消息" aria-label="搜索对话内容"></div>
+          <button class="link" id="archive-search">搜全部</button>
+          <span id="hits" class="meta" role="status"></span>
+          <button class="icon-btn" data-icon="up" id="previous" aria-label="上一条"></button>
+          <button class="icon-btn" data-icon="down" id="next" aria-label="下一条"></button>
+          <button class="icon-btn" data-icon="x" id="find-close" aria-label="关闭搜索"></button>
+        </div>
+        <div id="chat-feed" tabindex="0" aria-label="最近对话"><div class="chat-width" id="timeline"><p class="empty">正在载入对话…</p></div></div>
+        <section id="conversation-start" hidden>
+          <h2>今天想聊点什么？</h2>
+          <div id="assistant-options" role="group" aria-label="选择本次会话的助手"></div>
+        </section>
+        <div class="composer-wrap chat-width">
+          <button class="btn" id="latest" hidden><i data-icon="arrowDown"></i><span>回到最新</span></button>
+          <section id="grill-panel" hidden aria-label="深度追问" aria-live="polite"></section>
+          <form id="chat-form">
+            <div id="reply-context" hidden><i data-icon="reply"></i><span id="reply-title"></span><button type="button" class="icon-btn" data-icon="x" id="cancel-reply" aria-label="取消补充"></button></div>
+            <div id="engine-note" class="meta" hidden></div>
+            <div id="schedule-hint" hidden>
+              <span><strong>示例</strong> /schedule 每个工作日 09:00 汇总昨天的员工汇报，列出待拍板事项</span>
+              <button type="button" class="link" id="schedule-return">取消</button>
+            </div>
+            <textarea id="chat-input" aria-label="给 Kairo 发消息" rows="1" placeholder="问 Kairo，输入 / 查看命令…" enterkeyhint="enter"></textarea>
+            <div class="composer-actions">
+              <label class="domain"><i data-icon="layers"></i><select id="chat-domain" aria-label="业务线"><option value="auto">自动识别业务</option><option>销售</option><option>财务</option><option>交付</option><option>战略</option><option>综合</option></select></label>
+              <button id="prompts" aria-label="常用提问" type="button" class="quiet"><i data-icon="spark"></i>常用提问</button>
+              <span class="key-hint">Enter 发送 · Shift + Enter 换行</span>
+              <button type="submit" id="btn-send" class="primary" data-icon="arrowUp" aria-label="发送" title="发送" disabled></button>
+            </div>
+          </form>
+          <p id="assistant-help" class="meta"></p>
+        </div>
+      </section>
+      <section class="view page" id="view-decisions" hidden>
+        <div class="container">
+          <div class="tools"><div class="tabs" id="decision-tabs"></div><div class="search-box"><i data-icon="search"></i><input type="search" id="decision-query" aria-label="搜索决策" placeholder="搜索标题或内容"></div></div>
+          <div id="decision-list" class="stack"></div>
+        </div>
+      </section>
+      <section class="view" id="view-reports" hidden>
+        <aside class="staff-roster" aria-label="员工会话列表">
+          <div class="staff-roster-head">
+            <div class="search-box"><i data-icon="search"></i><input type="search" id="report-query" aria-label="搜索员工或聊天记录" placeholder="搜索员工姓名或聊天内容"></div>
+            <div class="tabs staff-tabs" id="report-tabs"></div>
+          </div>
+          <div id="staff-thread-list" class="staff-thread-list" role="listbox" aria-label="员工列表"></div>
+        </aside>
+        <div class="staff-chat" id="staff-chat">
+          <header class="staff-chat-head" id="staff-chat-head" hidden></header>
+          <div class="staff-chat-body" id="staff-chat-body"></div>
+          <form class="staff-reply-form" id="staff-reply-form" hidden>
+            <select id="staff-reply-mode" class="staff-reply-mode" aria-label="发送跟踪方式" title="选择是否发送交互回执卡并自动跟踪员工回复">
+              <option value="plain">普通消息</option>
+              <option value="ack">跟踪收到</option>
+              <option value="task">跟踪办理</option>
+              <option value="collect">收集回复</option>
+            </select>
+            <textarea id="staff-reply-input" rows="1" maxlength="2000" placeholder="直接给这位员工发飞书消息（Enter 发送 · Shift+Enter 换行）…" aria-label="直接回复员工飞书消息"></textarea>
+            <button type="submit" class="btn primary" id="staff-reply-send" disabled>发送飞书</button>
+          </form>
+        </div>
+        <div id="dispatch-board" class="dispatch-board" hidden>
+          <div class="container">
+            <div class="tools">
+              <div class="tabs" id="dispatch-filter-tabs" role="group" aria-label="筛选协同状态">
+                <button type="button" data-dispatch-filter="active" aria-pressed="true">进行中</button>
+                <button type="button" data-dispatch-filter="all" aria-pressed="false">全部协同</button>
+              </div>
+              <div class="search-box"><i data-icon="search"></i><input type="search" id="dispatch-query" aria-label="搜索协同主题或员工" placeholder="搜索协同主题、员工或进展"></div>
+              <button type="button" class="btn" id="btn-refresh-dispatches">刷新</button>
+            </div>
+            <div id="dispatch-list" class="stack"></div>
+          </div>
+        </div>
+      </section>
+      <section class="view page" id="view-schedules" aria-label="定时任务" hidden>
+        <div class="container">
+          <div class="tools">
+            <div class="tabs" id="schedule-tabs" role="group" aria-label="按启用状态筛选"></div>
+            <div class="search-box"><i data-icon="search"></i><input type="search" id="schedule-query" aria-label="搜索定时任务" placeholder="搜索标题、指令或最近结果"></div>
+          </div>
+          <div class="schedule-info">
+            <strong><i data-icon="clock"></i>新加坡时间 <span>UTC+8</span></strong>
+            <span>请保持电脑唤醒，并确保 Kairo 服务正在运行。</span>
+          </div>
+          <div id="schedule-error" role="alert" hidden><span></span><button class="link" id="schedule-retry">重试</button></div>
+          <div class="stack" id="schedule-list" aria-busy="true"><p class="empty">正在载入定时任务…</p></div>
+          <p class="schedule-foot meta"><i data-icon="shield"></i>仅由本机 Codex 以只读模式运行。结果仅在此页显示，不会自动发送到飞书。</p>
+        </div>
+      </section>
+      <section class="view page" id="view-tags" hidden>
+        <div class="container">
+          <div class="tabs memory-nav" id="memory-tabs" aria-label="记忆分类"></div>
+          <div id="memory-extra" hidden>
+            <div class="tools"><div class="row">
+              <button class="link" id="subject-back" hidden><i data-icon="left"></i>全部对象</button>
+              <strong id="subject-heading"></strong>
+              <span class="meta" id="memory-hint"></span>
+            </div><div class="search-box"><i data-icon="search"></i><input type="search" maxlength="200" id="memory-query" aria-label="搜索记忆"></div></div>
+            <div id="memory-rows" class="stack" aria-live="polite"></div>
+            <div class="row memory-pages" id="memory-pages" hidden><button class="btn" id="memory-prev">上一页</button><span class="meta" id="memory-page"></span><button class="btn" id="memory-next">下一页</button></div>
+          </div>
+          <div id="tag-tools" class="tools"><div class="tabs" id="tag-domain-filters"></div><div class="search-box"><i data-icon="search"></i><input type="search" id="tag-query" aria-label="搜索标签" placeholder="搜索规则或问题类型"></div></div>
+          <div id="tags-grid"></div>
+        </div>
+      </section>
+      <section class="view" id="view-knowledge" hidden>
+        <aside class="doc-nav">
+          <div class="search-box"><i data-icon="search"></i><input type="search" id="doc-query" aria-label="搜索文档" placeholder="搜索文档名称"></div>
+          <div id="doc-tree"></div>
+        </aside>
+        <div id="doc-welcome" class="empty"></div>
+        <div class="doc-editor" id="doc-editor" hidden>
+          <div class="doc-toolbar">
+            <button class="icon-btn mobile" id="doc-back" aria-label="返回文档列表" data-icon="left"></button>
+            <span class="chip" id="doc-scope-badge"></span>
+            <strong id="doc-filename-label"></strong>
+            <span class="meta" role="status" id="saved"></span>
+            <button class="btn" id="btn-rename-doc" hidden>重命名</button>
+            <button class="btn danger" id="btn-delete-doc" hidden>删除</button>
+            <button class="btn" id="preview-doc">预览</button>
+            <button class="btn primary" id="btn-save-doc" disabled>保存</button>
+          </div>
+          <textarea id="doc-content" placeholder="输入 Markdown 正文…" aria-label="文档正文" spellcheck="false"></textarea>
+          <article id="doc-preview" class="rich" hidden></article>
+        </div>
+      </section>
+      <section class="view" id="view-specialists" aria-label="专业助手" hidden></section>
+      <section class="view page" id="view-agents" hidden>
+        <div class="settings-stack" id="agents-overview">
+          <div class="group-head">
+            <div><h2>AI 助手</h2><p>点「配置」连接助手或更换模型。</p></div>
+          </div>
+          <div id="agent-list" aria-live="polite"></div>
+        </div>
+
+        <div class="settings-stack" id="agent-detail" hidden>
+          <div class="agent-detail-bar">
+            <div class="agent-detail-title">
+              <button type="button" class="agent-back" id="agent-detail-back"><i data-icon="left"></i><span>全部助手</span></button>
+              <span class="agent-detail-sep" aria-hidden="true">/</span>
+              <span class="agent-symbol" id="agent-detail-icon"></span>
+              <h2 id="agent-detail-name"></h2>
+              <span class="agent-status" id="agent-detail-status"></span>
+            </div>
+            <div class="agent-detail-actions" id="agent-detail-actions"></div>
+          </div>
+
+          <section class="settings-group agent-detail-card" id="agent-connect-card">
+            <div class="agent-card-head">
+              <div>
+                <h3>连接与账号</h3>
+                <p class="meta" id="agent-detail-meta" role="status"></p>
+              </div>
+            </div>
+            <div class="agent-engine-panel" id="agent-wb-panel" hidden>
+              <div class="agent-detect-box" id="agent-wb-detect"></div>
+              <div class="agent-sub-block">
+                <span class="agent-sub-label">连接方式</span>
+                <div class="sandbox-picker agent-mode-picker" id="wb-auth-picker" role="radiogroup" aria-label="WorkBuddy 连接方式">
+                  <button type="button" class="sandbox-opt" role="radio" aria-checked="true" data-wb-auth="auto">
+                    <span class="sandbox-copy"><b>自动（推荐）</b><small>填了密钥走 API Key，没填走 CLI 账号登录</small></span>
+                  </button>
+                  <button type="button" class="sandbox-opt" role="radio" aria-checked="false" data-wb-auth="cli">
+                    <span class="sandbox-copy"><b>CLI 账号模式</b><small>免 API Key，走独立 codebuddy CLI 网页扫码登录</small></span>
+                  </button>
+                  <button type="button" class="sandbox-opt" role="radio" aria-checked="false" data-wb-auth="apikey">
+                    <span class="sandbox-copy"><b>API Key 模式</b><small>免装独立 CLI，直接复用桌面端内置 CLI + 密钥</small></span>
+                  </button>
+                </div>
+              </div>
+              <div class="agent-inline-guide" id="agent-wb-cli-box"></div>
+              <form class="agent-wb-form" id="agent-wb-form">
+                <label class="field">
+                  <div class="agent-region-row">
+                    <span>WorkBuddy API Key</span>
+                    <a class="link" href="https://copilot.tencent.com/profile/" target="_blank" rel="noopener noreferrer">获取 API Key ↗</a>
+                  </div>
+                  <div class="input-with-btn">
+                    <input type="password" id="agent-wb-key" autocomplete="off" placeholder="输入新的密钥（留空则保持不变）" maxlength="4096" />
+                    <button class="btn primary" type="submit">保存密钥</button>
+                    <button class="btn" type="button" id="agent-wb-clear">清除</button>
+                  </div>
+                  <small class="field-hint">密钥仅保存在本机 .env 文件中，仅在 API Key 模式下使用；保存后点右上角「验证回复」。</small>
+                </label>
+              </form>
+            </div>
+
+            <div class="agent-engine-panel" id="agent-dsh-panel" hidden>
+              <div class="agent-detect-box" id="agent-dsh-detect"></div>
+              <div class="agent-sub-block">
+                <span class="agent-sub-label">连接方式</span>
+                <div class="sandbox-picker agent-mode-picker" id="dsh-auth-picker" role="radiogroup" aria-label="DeepSeek Harness 连接方式">
+                  <button type="button" class="sandbox-opt" role="radio" aria-checked="true" data-dsh-auth="auto">
+                    <span class="sandbox-copy"><b>自动（推荐）</b><small>填了密钥走隔离 API Key，没填复用 Harness 登录账号</small></span>
+                  </button>
+                  <button type="button" class="sandbox-opt" role="radio" aria-checked="false" data-dsh-auth="account">
+                    <span class="sandbox-copy"><b>Harness 账号模式</b><small>免重复填 Key，复用 dsh web 登录的 DeepSeek 账号</small></span>
+                  </button>
+                  <button type="button" class="sandbox-opt" role="radio" aria-checked="false" data-dsh-auth="apikey">
+                    <span class="sandbox-copy"><b>API Key 模式</b><small>直接贴 DeepSeek 开放平台密钥，隔离环境即贴即用</small></span>
+                  </button>
+                </div>
+              </div>
+              <div class="agent-inline-guide" id="agent-dsh-cli-box"></div>
+              <form class="agent-wb-form" id="agent-dsh-form">
+                <label class="field">
+                  <div class="agent-region-row">
+                    <span>DeepSeek API Key</span>
+                    <a class="link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">获取 API Key ↗</a>
+                  </div>
+                  <div class="input-with-btn">
+                    <input type="password" id="agent-dsh-key" autocomplete="off" placeholder="sk-...（留空则保持不变）" maxlength="4096" />
+                    <button class="btn primary" type="submit">保存密钥</button>
+                    <button class="btn" type="button" id="agent-dsh-clear">清除</button>
+                  </div>
+                  <small class="field-hint">密钥仅保存在本机 .env 中，运行时隔离 DSH_HOME 并强制关闭工具、遥测与云端会话日志上传。</small>
+                </label>
+              </form>
+            </div>
+          </section>
+
+          <section class="settings-group agent-detail-card" id="agent-model-section">
+            <div class="agent-card-head">
+              <div class="agent-card-title-row">
+                <h3>默认模型</h3>
+                <span class="chip green">自动保存 · 下次调用生效</span>
+              </div>
+              <button type="button" class="btn" id="agent-refresh-models">刷新列表</button>
+            </div>
+            <div id="agent-model-host"></div>
+          </section>
+
+          <section class="settings-group agent-detail-card" id="codex-settings" hidden>
+            <div class="agent-card-head">
+              <div class="agent-card-title-row">
+                <h3>权限与运行环境</h3>
+                <span class="chip" id="codex-access-pill">只读</span>
+              </div>
+            </div>
+            <p class="modal-sub">更改同步到飞书与桌面端实时生效。</p>
+            <div class="codex-settings-list">
+              <section class="codex-section">
+                <div class="codex-row-head">
+                  <div>
+                    <strong>沙盒权限</strong>
+                    <p class="meta">选择 Codex 运行本机命令与读写文件的权限范围</p>
+                  </div>
+                </div>
+                <div class="sandbox-picker" id="codex-sandbox-picker" role="radiogroup" aria-label="沙盒权限">
+                  <button type="button" class="sandbox-opt" role="radio" aria-checked="true" data-codex-access="read">
+                    <span class="sandbox-copy"><b>只读</b><small>仅回答与分析，不执行本机命令，不修改文件</small></span>
+                    <i class="sandbox-check" data-icon="check"></i>
+                  </button>
+                  <button type="button" class="sandbox-opt" role="radio" aria-checked="false" data-codex-access="edit">
+                    <span class="sandbox-copy"><b>工作空间写入</b><small>可在工作目录内读写文件，执行常规命令</small></span>
+                    <i class="sandbox-check" data-icon="check"></i>
+                  </button>
+                  <button type="button" class="sandbox-opt" role="radio" aria-checked="false" data-codex-access="full">
+                    <span class="sandbox-copy"><b>完整访问权限</b><small>可访问目录外文件并调用本机 CLI（如 codex、agy）</small></span>
+                    <i class="sandbox-check" data-icon="check"></i>
+                  </button>
+                </div>
+                <div class="codex-warn" id="codex-full-warn" hidden>
+                  <i data-icon="warn"></i>
+                  <span>完整访问仅对老板本人（BOSS_OPEN_ID）开放，员工永远隔离。涉及删除或高危改动前会先弹卡片请你确认。</span>
+                </div>
+              </section>
+
+              <label class="codex-row codex-row-toggle" for="codex-user-config-toggle">
+                <div class="codex-row-text">
+                  <strong>加载本机 Codex 全局配置</strong>
+                  <p class="meta">仅影响 Codex 底层运行参数；技能与 MCP 请统一在「设置 → 技能」管理。</p>
+                </div>
+                <span class="switch"><input type="checkbox" id="codex-user-config-toggle"><span class="switch-track"></span></span>
+              </label>
+
+              <div class="codex-section">
+                <div class="codex-row-text">
+                  <strong>默认工作目录</strong>
+                  <p class="meta">Codex 执行命令时的起始路径，留空使用 Kairo 项目目录</p>
+                </div>
+                <div class="input-with-btn">
+                  <input type="text" id="codex-cwd-input" placeholder="例如：C:\Users\yourname 或留空使用默认目录" aria-label="默认工作目录" />
+                  <button type="button" class="btn" id="btn-save-codex-cwd">应用</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-group agent-detail-card" id="agent-readonly-perm" hidden>
+            <div class="agent-card-head">
+              <div class="agent-card-title-row">
+                <h3>权限与运行环境</h3>
+                <span class="chip" id="agent-readonly-pill">固定只读</span>
+              </div>
+            </div>
+            <p class="meta" id="agent-readonly-desc"></p>
+          </section>
+        </div>
+      </section>
+
+      <section class="view page" id="view-skills" hidden>
+        <div class="settings-stack skills-page">
+          <header class="skills-head">
+            <div>
+              <h2>技能</h2>
+              <p>所有助手共用同一套技能。开启后，直接在对话里说出需求即可。</p>
+            </div>
+            <button type="button" class="btn" id="skills-refresh">刷新</button>
+          </header>
+          <div class="tabs skills-tabs" id="skills-tabs" role="tablist" aria-label="技能分类">
+            <button type="button" role="tab" data-skills-tab="common" aria-pressed="true" aria-selected="true">常用</button>
+            <a class="tab-link" id="skills-market-link" href="https://kairo.orikami.win/market" target="_blank" rel="noopener noreferrer">官方市场 ↗</a>
+            <button type="button" role="tab" data-skills-tab="advanced" aria-pressed="false" aria-selected="false">高级与本机</button>
+          </div>
+          <section class="settings-group" id="skills-mcp-group" hidden>
+            <div class="group-head">
+              <div>
+                <h3 id="skills-mcp-title">MCP 插件</h3>
+                <p id="skills-mcp-hint" hidden>外部工具仅限桌面使用，默认自动执行；检测到外部文档提示词注入或异常外传风险时会自动拦截确认。</p>
+              </div>
+              <button type="button" class="btn" id="btn-import-mcp" hidden>添加 MCP</button>
+            </div>
+            <div id="skills-mcp-list" class="skill-cards" aria-live="polite"></div>
+          </section>
+          <div id="skills-panel-common" class="skills-panel">
+            <section class="settings-group" id="skills-builtin-group">
+              <div class="group-head">
+                <div>
+                  <h3>内置能力</h3>
+                  <p>编辑「老板基础协同」的 YAML，调整思考与协作偏好。</p>
+                </div>
+              </div>
+              <div id="skills-builtin-list" class="skill-cards" aria-live="polite"></div>
+            </section>
+            <section class="settings-group" id="skills-my-group">
+              <div class="group-head">
+                <div>
+                  <h3>我的技能</h3>
+                  <p>在对话或飞书里说一句「把这套流程做成技能」即可自动沉淀到这里。</p>
+                </div>
+                <button type="button" class="btn" id="btn-import-skill">导入 .md</button>
+              </div>
+              <div id="skills-my-list" class="skill-cards" aria-live="polite"></div>
+            </section>
+          </div>
+          <div id="skills-panel-advanced" class="skills-panel" hidden>
+            <section class="settings-group">
+              <div class="group-head">
+                <div>
+                  <h3>本机已发现技能</h3>
+                  <p>自动扫描本机 ~/.codex/skills、~/.agents/skills 与项目 skills 目录，默认全部关闭，按需开启。</p>
+                </div>
+              </div>
+              <div class="skill-filter-bar" id="skills-local-search-wrap" hidden>
+                <div class="search-box"><i data-icon="search"></i><input type="search" id="skills-local-query" placeholder="筛选本机技能名称或说明" aria-label="筛选本机技能" /></div>
+              </div>
+              <div id="skills-local-list" class="skill-cards" aria-live="polite"></div>
+            </section>
+            <p class="meta" id="skills-warnings" hidden></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="view page" id="view-settings" hidden>
+        <div class="settings-stack channels">
+          <header class="channel-intro">
+            <h2>远程连接</h2>
+            <p>用飞书处理工作，用微信聊天。</p>
+          </header>
+          <section class="channel-card">
+            <div class="channel-head">
+              <button class="channel-expand" id="expand-weixin" aria-expanded="false" aria-controls="view-weixin">
+                <i data-icon="right"></i>
+                <svg class="channel-logo" viewBox="0 0 36 36" aria-hidden="true">
+                  <rect width="36" height="36" rx="10" fill="#07b95c"/>
+                  <path fill="white" d="M14.6 7C8.9 7 4.5 10.5 4.5 15c0 2.5 1.3 4.7 3.7 6.3l-1 3.2 3.7-2A13 13 0 0 0 14 23c-.6-5.9 4.1-10 10.4-9.5C23.5 9.8 19.5 7 14.6 7Z"/>
+                  <path fill="white" d="M31.5 21.2c0-3.8-3.8-6.8-8.4-6.8s-8.3 3-8.3 6.8 3.7 6.8 8.3 6.8c1.1 0 2.1-.2 3-.5l3.2 1.7-.9-2.8c1.9-1.2 3.1-3 3.1-5.2Z"/>
+                  <g fill="#07ad58"><circle cx="11" cy="13" r="1.35"/><circle cx="18" cy="13" r="1.35"/><circle cx="20.4" cy="19.6" r="1.15"/><circle cx="26" cy="19.6" r="1.15"/></g>
+                </svg>
+                <span><strong>微信</strong><small>仅用于私聊</small></span>
+              </button>
+              <span id="channel-wx-status" class="channel-state" role="status">检测中</span>
+              <button id="switch-weixin" class="channel-switch" role="switch" aria-label="微信连接" aria-checked="false" disabled></button>
+            </div>
+            <div id="view-weixin" class="channel-body" hidden></div>
+          </section>
+          <section class="channel-card">
+            <div class="channel-head">
+              <button class="channel-expand" id="expand-feishu" aria-expanded="false" aria-controls="view-feishu">
+                <i data-icon="right"></i>
+                <svg class="channel-logo" viewBox="0 0 36 36" aria-hidden="true">
+                  <rect width="36" height="36" rx="10" fill="#eff6ff"/>
+                  <path fill="#3370ff" d="M5 9c5 6 12.6 11.3 25 8-5 7-10.5 10-17 12l-8-4Z"/>
+                  <path fill="#1551db" d="M5 25c6.8-.6 14.6-3.9 21-7L13 29Z"/>
+                  <path fill="#13c6b2" d="M8 6h9c4 0 6.5 6 10 8.5-2.1.1-4.8.8-7 2.1Z"/>
+                  <path fill="#24a4fa" d="M16 21c6-3 9-8 16-6-4 1.2-5.7 5-9.4 6.4Z"/>
+                </svg>
+                <span><strong>飞书</strong><small>接收汇报，处理审批</small></span>
+              </button>
+              <span id="fs-unsaved" hidden>未保存</span>
+              <span id="settings-feishu-status" class="channel-state" role="status">检测中</span>
+              <button id="switch-feishu" class="channel-switch" role="switch" aria-label="飞书连接" aria-checked="false" disabled></button>
+            </div>
+            <div id="view-feishu" class="channel-body" hidden>
+              <div class="settings-group feishu-quick-setup" id="feishu-quick-setup">
+                <div class="group-head">
+                  <div>
+                    <h3 id="feishu-setup-title">扫码连接飞书</h3>
+                    <p id="feishu-qr-hint">请老板本人用手机飞书扫码，确认后自动创建并连接机器人。</p>
+                  </div>
+                </div>
+                <div class="group-actions" id="feishu-connection-actions">
+                  <button type="button" class="btn primary" id="btn-save-connect" hidden>连接飞书</button>
+                  <button type="button" class="btn" id="btn-test-connection" hidden>发送测试消息</button>
+                  <button type="button" class="btn" id="btn-feishu-perms" hidden>权限体检</button>
+                  <button type="button" class="btn primary" id="btn-feishu-qr-start">显示二维码</button>
+                  <button type="button" class="btn primary" id="btn-feishu-qr-confirm" hidden>确认老板身份</button>
+                  <button type="button" class="btn" id="btn-feishu-qr-cancel" hidden>取消扫码</button>
+                  <button type="button" class="btn danger-ghost" id="btn-feishu-stop" hidden>断开连接</button>
+                  <span class="error-inline hidden" id="feishu-error-text"></span>
+                </div>
+                <div class="test-result hidden" id="test-result-banner"></div>
+                <div class="feishu-perms-box" id="feishu-perms-box" role="status" hidden></div>
+                <div class="feishu-qr-panel" id="feishu-qr-panel" hidden>
+                  <img id="feishu-qr-img" class="feishu-qr-img" alt="飞书一键配置二维码" draggable="false" hidden />
+                  <div class="feishu-qr-info">
+                    <p id="feishu-qr-status"></p>
+                    <div class="feishu-qr-actions" id="feishu-qr-actions" hidden>
+                      <a class="btn" id="feishu-qr-link" target="_blank" rel="noopener noreferrer">在电脑上授权 ↗</a>
+                      <span class="meta" id="feishu-qr-code"></span>
+                    </div>
+                    <p class="error-inline" id="feishu-qr-error" hidden></p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="settings-group">
+                <details class="setting-fold" id="feishu-assistant-options">
+                  <summary>回复助手<i data-icon="right"></i></summary>
+                  <div class="form-grid">
+                  <label class="field field-wide">
+                    <span>回复助手</span>
+                    <select id="cfg-feishu-engine" aria-label="飞书回复助手">
+                      <option value="default">Codex</option>
+                      <option value="agy">Antigravity</option>
+                      <option value="workbuddy">WorkBuddy</option>
+                      <option value="dsh">DeepSeek Harness</option>
+                    </select>
+                    <small class="field-hint">切换后立即生效。</small>
+                  </label>
+                  <label class="field">
+                    <span>处理员工消息的助手</span>
+                    <select id="cfg-staff-engine">
+                      <option value="">跟随飞书回复助手</option>
+                      <option value="default">Codex</option>
+                      <option value="agy">Antigravity</option>
+                      <option value="workbuddy">WorkBuddy</option>
+                      <option value="dsh">DeepSeek Harness</option>
+                    </select>
+                    <small class="field-hint">负责追问、归档或汇报给老板。</small>
+                  </label>
+                  <label class="field">
+                    <span>员工消息的思考深度（Codex）</span>
+                    <select id="cfg-staff-effort">
+                      <option value="low">快速</option>
+                      <option value="medium">均衡（推荐）</option>
+                      <option value="high">深度</option>
+                      <option value="xhigh">极致</option>
+                    </select>
+                  </label>
+                  </div>
+                </details>
+
+                <details class="setting-fold" id="feishu-manual-details">
+                  <summary>手动连接已有机器人<i data-icon="right"></i></summary>
+                  <div class="form-grid feishu-manual-grid">
+                    <label class="field">
+                      <span>应用平台</span>
+                      <select id="cfg-feishu-domain">
+                        <option value="feishu">飞书（国内版 feishu.cn）</option>
+                        <option value="lark">Lark（国际版 larksuite.com）</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>App ID</span>
+                      <input type="text" id="cfg-app-id" placeholder="cli_xxxxxxxxxxxx" />
+                    </label>
+                    <label class="field">
+                      <span>App Secret</span>
+                      <input type="password" id="cfg-app-secret" placeholder="输入 App Secret" />
+                    </label>
+                    <label class="field field-wide">
+                      <span>老板飞书 Open ID（最高权限）</span>
+                      <div class="input-with-btn">
+                        <input type="text" id="cfg-boss-id" placeholder="ou_xxxxxxxxxxxxxxxx" />
+                        <button type="button" class="btn" id="btn-whoami">获取我的 ID</button>
+                      </div>
+                      <small class="field-hint" id="whoami-hint">在飞书开放平台发布机器人后，点击「获取我的 ID」，再私聊机器人。核对填入的 ID 后保存并连接。</small>
+                    </label>
+                  </div>
+                  <div class="group-actions">
+                    <button type="button" class="btn" id="btn-feishu-perm-json">复制权限模板</button>
+                  </div>
+                </details>
+
+                <div class="group-actions" id="feishu-manual-actions"></div>
+                <div class="feishu-perm-json-box" id="feishu-perm-json-box" hidden>
+                  <div class="feishu-perms-head">
+                    <strong>飞书批量导入权限 JSON（在开放平台「权限管理 → 批量导入/导出权限」粘贴）</strong>
+                    <button type="button" class="btn" id="btn-close-perm-json">收起</button>
+                  </div>
+                  <div class="tabs" id="feishu-perm-json-tabs">
+                    <button type="button" data-perm-preset="core" aria-pressed="false">基础通信</button>
+                    <button type="button" data-perm-preset="docs" aria-pressed="true">云文档与图片（推荐）</button>
+                    <button type="button" data-perm-preset="approval" aria-pressed="false">全能办公全套</button>
+                  </div>
+                  <textarea id="feishu-perm-json-text" class="yaml-editor" rows="9" readonly spellcheck="false"></textarea>
+                  <div class="group-actions">
+                    <button type="button" class="btn primary" id="btn-copy-perm-json-now">复制当前 JSON</button>
+                  </div>
+                </div>
+              </div>
+
+              <details class="settings-group setting-fold" id="feishu-secretary-options">
+                <summary>员工消息处理规则<i data-icon="right"></i></summary>
+                <div class="group-head">
+                  <p>设置何时追问、归档或汇报给老板。</p>
+                  <span class="badge" id="secretary-prompt-badge">默认</span>
+                </div>
+
+                <div class="form-grid">
+                  <label class="field field-wide">
+                    <span>YAML 配置（支持字段：版本 / 角色 / 判断 / 依据 / 表达 / 行动边界 / 补充偏好）</span>
+                    <textarea id="cfg-secretary-prompt" class="yaml-editor" rows="13" maxlength="32000" spellcheck="false" placeholder="版本: 1&#10;角色: ...&#10;补充偏好: &quot;&quot;"></textarea>
+                    <small class="field-hint">日常只需修改「补充偏好」即可微调秘书风格；资金审批、紧急直通等安全边界由程序底层守护，无需重复写死规则。</small>
+                  </label>
+                </div>
+                <p class="meta" id="secretary-prompt-warning" hidden></p>
+                <p class="error-inline" id="secretary-prompt-error" role="alert" hidden></p>
+
+                <div class="group-actions">
+                  <button type="button" class="btn primary" id="btn-save-secretary-prompt">保存规则</button>
+                  <button type="button" class="btn" id="btn-reset-secretary-prompt">恢复默认</button>
+                </div>
+              </details>
+
+              <details class="settings-group setting-fold" id="feishu-finance-options">
+                <summary>通知财务付款<i data-icon="right"></i></summary>
+                <div class="group-head">
+                  <p>老板批准付款后，自动通知指定的 1 位财务。未绑定时只记账。</p>
+                </div>
+
+                <div class="form-grid">
+                  <label class="field">
+                    <span>财务称呼</span>
+                    <input type="text" id="cfg-finance-name" maxlength="40" placeholder="例如：财务小李" />
+                  </label>
+                  <label class="field field-wide">
+                    <span>财务飞书 Open ID（留空仅记本地台账）</span>
+                    <div class="input-with-btn">
+                      <input type="text" id="cfg-finance-openid" placeholder="ou_xxxxxxxxxxxxxxxx" />
+                      <button type="button" class="btn" id="btn-bind-finance">获取财务 ID</button>
+                    </div>
+                    <small class="field-hint" id="finance-bind-hint">点击「获取财务 ID」生成一次性口令发给财务，财务私聊机器人后会自动填入 ID，核对后保存即可。</small>
+                  </label>
+                </div>
+                <div class="finance-bind-box" id="finance-bind-box" hidden>
+                  <span id="finance-bind-text"></span>
+                  <div class="finance-bind-actions">
+                    <button type="button" class="btn primary" id="btn-copy-finance-phrase">复制口令</button>
+                    <button type="button" class="btn" id="btn-cancel-finance-bind">取消</button>
+                  </div>
+                </div>
+              </details>
+              <div class="channel-save"><button class="btn primary" id="save-config" disabled>保存设置</button></div>
+            </div>
+          </section>
+
+          <section class="settings-group simple-card" id="wecom-settings-card">
+            <div class="setting-row">
+              <span class="setting-symbol" data-icon="chat"></span>
+              <div class="setting-info">
+                <h3>企业微信与群聊旁听 <span id="wecom-status-badge" class="channel-state" role="status">检测中</span></h3>
+                <p id="wecom-status-summary">官方智能机器人 WebSocket 长连接（免公网域名），支持企业微信单聊、群聊、流式回复与附件解密。</p>
+                <p class="meta" id="wecom-stats"></p>
+              </div>
+              <div class="runtime-head-actions">
+                <button type="button" class="btn primary" id="btn-wecom-toggle">连接企业微信</button>
+              </div>
+            </div>
+            <details class="setting-fold" id="wecom-config-fold" open>
+              <summary>配置与群聊旁听策略<i data-icon="right"></i></summary>
+              <div class="setting-content">
+                <div class="form-grid">
+                  <label class="field">
+                    <span>企业微信 Bot ID</span>
+                    <input type="text" id="wecom-bot-id" autocomplete="off" placeholder="在企业微信后台创建智能机器人后获取" />
+                  </label>
+                  <label class="field">
+                    <span>企业微信 Bot Secret</span>
+                    <input type="password" id="wecom-bot-secret" autocomplete="new-password" placeholder="留空保持不变" />
+                  </label>
+                  <label class="field">
+                    <span>企业微信群聊模式</span>
+                    <select id="wecom-group-mode">
+                      <option value="smart">智能旁听（推荐：无关闲聊静默省额度）</option>
+                      <option value="mention_only">仅 @ 触发</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>飞书群聊模式</span>
+                    <select id="feishu-group-mode">
+                      <option value="smart">智能旁听（推荐：无关闲聊静默省额度）</option>
+                      <option value="mention_only">仅 @ 触发</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>企业微信默认助手</span>
+                    <select id="wecom-engine">
+                      <option value="default">Codex</option>
+                      <option value="agy">AGY</option>
+                      <option value="workbuddy">WorkBuddy</option>
+                      <option value="dsh">DeepSeek Harness</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="runtime-head-actions" style="margin-top:8px;">
+                  <button type="button" class="btn primary" id="btn-wecom-save">保存配置</button>
+                </div>
+              </div>
+            </details>
+          </section>
+
+          <section class="settings-group simple-card" id="mcp-settings-card">
+            <div class="setting-row">
+              <span class="setting-symbol" data-icon="layers"></span>
+              <div class="setting-info">
+                <h3>外部 MCP 接入 <span id="mcp-status-badge" class="channel-state" role="status">检测中</span></h3>
+                <p id="mcp-status-summary">允许本机 Codex、Claude、Cursor、Antigravity 等通过 MCP 安全操控 Kairo。</p>
+                <p class="meta"><span id="mcp-endpoint-url"></span> · <span id="mcp-tool-count"></span></p>
+                <p class="meta" id="mcp-auth-mode"></p>
+              </div>
+              <div class="runtime-head-actions">
+                <button type="button" class="btn" id="btn-mcp-refresh">刷新</button>
+                <button type="button" class="btn" id="btn-mcp-toggle">暂停</button>
+              </div>
+            </div>
+
+            <details class="setting-fold" id="mcp-tokens-fold" open>
+              <summary>客户端 Token 管理<i data-icon="right"></i></summary>
+              <div class="setting-content">
+                <div class="form-grid">
+                  <label class="field">
+                    <span>客户端名称</span>
+                    <input type="text" id="mcp-token-label" maxlength="60" placeholder="例如：Codex CLI / Cursor" />
+                  </label>
+                  <label class="field">
+                    <span>权限范围</span>
+                    <select id="mcp-token-scope">
+                      <option value="read">仅只读（推荐默认）</option>
+                      <option value="control">读写操控（read + control）</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="runtime-head-actions" style="margin-top:8px;">
+                  <button type="button" class="btn primary" id="btn-mcp-issue-token">生成新 Token</button>
+                </div>
+                <div id="mcp-issued-token-box" class="finance-bind-box" hidden style="margin-top:10px;">
+                  <div>
+                    <div class="meta">请立即复制保存（页面刷新后不再显示明文）：</div>
+                    <code id="mcp-issued-token-value" style="word-break:break-all;"></code>
+                  </div>
+                  <button type="button" class="btn primary" id="btn-mcp-copy-token">复制 Token</button>
+                </div>
+                <div id="mcp-token-list" style="margin-top:10px;"></div>
+              </div>
+            </details>
+
+            <details class="setting-fold" id="mcp-snippets-fold">
+              <summary>客户端接入配置（一键复制）<i data-icon="right"></i></summary>
+              <div class="setting-content">
+                <div class="group-head">
+                  <p>Codex CLI（<code>~/.codex/config.toml</code>，仅引用环境变量 <code>KAIRO_MCP_TOKEN</code>）</p>
+                  <button type="button" class="btn" id="btn-mcp-copy-codex">复制 TOML</button>
+                </div>
+                <pre id="mcp-snippet-codex" style="overflow:auto;padding:10px;border-radius:8px;background:rgba(128,128,128,.08);color:var(--text);font-size:12px;line-height:1.5;border:1px solid var(--line, rgba(128,128,128,.2));"></pre>
+                <div class="group-head" style="margin-top:10px;">
+                  <p>Claude Desktop / Cursor / Antigravity（JSON stdio 桥）</p>
+                  <button type="button" class="btn" id="btn-mcp-copy-json">复制 JSON</button>
+                </div>
+                <pre id="mcp-snippet-json" style="overflow:auto;padding:10px;border-radius:8px;background:rgba(128,128,128,.08);color:var(--text);font-size:12px;line-height:1.5;border:1px solid var(--line, rgba(128,128,128,.2));"></pre>
+              </div>
+            </details>
+
+            <details class="setting-fold" id="mcp-audit-fold">
+              <summary>最近调用审计<i data-icon="right"></i></summary>
+              <div class="setting-content" id="mcp-audit-list"></div>
+            </details>
+          </section>
+        </div>
+      </section>
+
+      <section class="view page" id="view-license" aria-labelledby="license-heading" hidden>
+        <div class="settings-stack simple-settings">
+          <h2 id="license-heading">授权与更新</h2>
+          <section class="settings-group simple-card">
+            <div class="setting-row">
+              <span class="logo" aria-hidden="true"></span>
+              <div class="setting-info">
+                <h3>Kairo <span id="license-version"></span></h3>
+                <p id="runtime-update-hint" role="status">正在读取版本…</p>
+              </div>
+              <button type="button" class="btn primary" id="btn-check-update" hidden>检查更新</button>
+              <button type="button" class="btn primary" id="btn-install-update" hidden>重启并更新</button>
+            </div>
+            <details class="setting-fold" id="update-details" hidden>
+              <summary><span id="update-details-label">更新内容</span><i data-icon="right"></i></summary>
+              <p class="setting-text" id="update-details-text"></p>
+            </details>
+            <div class="setting-row">
+              <span class="setting-symbol" data-icon="shield"></span>
+              <div class="setting-info">
+                <h3>本机授权 <span class="chip" id="runtime-license-badge" role="status">检测中</span></h3>
+                <p id="runtime-license-summary"></p>
+              </div>
+              <button type="button" class="btn" id="btn-license-details" aria-controls="license-details" aria-expanded="false" hidden>管理授权</button>
+            </div>
+            <div id="license-details" class="setting-content" hidden>
+              <dl id="license-facts"></dl>
+              <div class="runtime-head-actions">
+                <button type="button" class="btn" id="btn-verify-license" hidden>检查授权</button>
+                <button type="button" class="btn danger-ghost" id="btn-unbind-license" hidden>解绑这台电脑</button>
+              </div>
+            </div>
+          </section>
+          <section class="settings-group simple-card">
+            <div class="setting-row">
+              <span class="setting-symbol" data-icon="chat"></span>
+              <div class="setting-info"><h3>联系客服</h3><p>购买授权、增加电脑或获取帮助</p></div>
+            </div>
+            <div class="support-contacts"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view page" id="view-runtime" aria-labelledby="runtime-heading" hidden>
+        <div class="settings-stack simple-settings">
+          <h2 id="runtime-heading">服务状态</h2>
+          <section class="settings-group simple-card">
+            <div class="setting-row">
+              <span class="setting-symbol" data-icon="activity"></span>
+              <div class="setting-info">
+                <h3>Kairo <span id="settings-runtime-status" class="channel-state" role="status">检测中</span></h3>
+                <p id="runtime-server-meta"></p>
+              </div>
+              <button type="button" class="btn" id="btn-restart-service" hidden>重启服务</button>
+            </div>
+            <div id="runtime-health-grid" class="runtime-metrics"></div>
+          </section>
+
+          <section class="settings-group simple-card">
+            <details class="setting-fold" id="runtime-outbox">
+              <summary>待发送的消息<span class="chip amber" id="runtime-outbox-count" hidden></span><i data-icon="right"></i></summary>
+              <div class="setting-content">
+                <p class="setting-text">断网时没发出的消息会自动重试。发送结果不明时，请先向对方核实。</p>
+                <div class="runtime-head-actions">
+                  <button type="button" class="btn" id="btn-refresh-outbox">刷新</button>
+                  <button type="button" class="btn" id="btn-run-recovery">恢复发送</button>
+                </div>
+                <div id="runtime-outbox-list" class="runtime-list"></div>
+                <p class="field-hint" id="runtime-recovery-note"></p>
+              </div>
+            </details>
+            <details class="setting-fold" id="runtime-approval">
+              <summary>飞书审批记录<i data-icon="right"></i></summary>
+              <div class="setting-content">
+                <div class="group-head">
+                  <p id="runtime-approval-summary"></p>
+                  <button type="button" class="btn" id="btn-refresh-approvals">刷新</button>
+                </div>
+                <div id="runtime-approval-list" class="runtime-list"></div>
+              </div>
+            </details>
+            <details class="setting-fold runtime-logs" id="runtime-logs">
+              <summary id="runtime-log-heading">运行日志<i data-icon="right"></i></summary>
+              <div class="setting-content">
+                <div class="group-head">
+                  <p id="runtime-log-meta" role="status">最近 200 行 · 只读</p>
+                  <div class="runtime-head-actions">
+                    <div class="runtime-log-sources" role="group" aria-label="日志来源">
+                      <button type="button" id="runtime-log-server" aria-pressed="true">服务日志</button>
+                      <button type="button" id="runtime-log-crash" aria-pressed="false">异常日志</button>
+                    </div>
+                    <button type="button" id="btn-refresh-logs" class="btn">刷新</button>
+                    <button type="button" id="btn-copy-logs" class="btn" disabled>复制</button>
+                  </div>
+                </div>
+                <textarea id="runtime-log-text" rows="8" readonly spellcheck="false" aria-label="服务日志" aria-describedby="runtime-log-meta" placeholder="正在读取日志…"></textarea>
+              </div>
+            </details>
+            <details class="setting-fold" id="runtime-monitor">
+              <summary>外部监控<i data-icon="right"></i></summary>
+              <div class="setting-content">
+                <p class="setting-text">定时向监控服务报告 Kairo 是否在线，不发送业务内容。</p>
+                <div class="form-grid">
+                  <label class="field field-wide">
+                    <span>监控地址（HTTPS）</span>
+                    <input type="url" id="cfg-heartbeat-url" placeholder="https://hc-ping.com/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+                    <small class="field-hint" id="heartbeat-status-hint">当前未开启外部心跳。</small>
+                  </label>
+                  <label class="field">
+                    <span>发送间隔（秒，30–600）</span>
+                    <input type="number" id="cfg-heartbeat-interval" min="30" max="600" value="60" />
+                  </label>
+                </div>
+                <div class="group-actions">
+                  <button type="button" class="btn primary" id="btn-save-heartbeat">保存设置</button>
+                  <button type="button" class="btn" id="btn-test-heartbeat">测试连接</button>
+                  <button type="button" class="btn danger-ghost" id="btn-clear-heartbeat">关闭监控</button>
+                </div>
+              </div>
+            </details>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="schedule-modal" aria-labelledby="schedule-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="schedule-modal-title">手动创建定时任务</h3>
+        <button class="icon-btn" id="schedule-close" aria-label="关闭" data-icon="x"></button>
+      </div>
+      <form class="modal-body" id="schedule-form">
+        <label class="field">
+          <span>任务标题</span>
+          <input id="schedule-title" type="text" autofocus required maxlength="80" placeholder="工作日晨报">
+        </label>
+        <label class="field">
+          <span>任务指令 <small id="schedule-length"></small></span>
+          <textarea id="schedule-prompt" rows="4" required maxlength="4000" placeholder="描述要读取的资料、关注重点和期望的结果"></textarea>
+        </label>
+        <div class="form-grid">
+          <label class="field">
+            <span>运行频率</span>
+            <select id="schedule-kind">
+              <option value="once">仅一次</option>
+              <option value="daily">每天</option>
+              <option value="weekdays" selected>工作日（周一至周五）</option>
+              <option value="weekly">每周</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>运行时间 · 新加坡 UTC+8</span>
+            <input type="time" id="schedule-time" required step="60">
+          </label>
+          <label class="field field-wide" hidden>
+            <span>运行日期</span>
+            <input type="date" id="schedule-date" disabled required max="9999-12-31">
+          </label>
+          <label class="field field-wide" hidden>
+            <span>每周哪一天</span>
+            <select id="schedule-weekday" disabled>
+              <option value="1">周一</option><option value="2">周二</option><option value="3">周三</option>
+              <option value="4">周四</option><option value="5">周五</option><option value="6">周六</option><option value="7">周日</option>
+            </select>
+          </label>
+        </div>
+        <label class="toggle"><input type="checkbox" id="schedule-enabled" checked>启用任务</label>
+        <p class="meta">本机 Codex 只读运行，结果保留在定时任务页。</p>
+        <p class="error-inline" id="schedule-form-error" role="alert" hidden></p>
+        <div class="modal-actions">
+          <button type="button" class="btn" id="schedule-cancel">取消</button>
+          <button type="submit" class="btn primary" id="schedule-save">创建任务</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="schedule-delete-modal" aria-labelledby="schedule-delete-title" aria-describedby="schedule-delete-text">
+    <div class="modal">
+      <h3 id="schedule-delete-title">删除定时任务？</h3>
+      <p id="schedule-delete-text"></p>
+      <div class="modal-actions">
+        <button class="btn" id="schedule-keep" autofocus>取消</button>
+        <button class="btn danger" id="schedule-delete">确认删除</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog aria-labelledby="tag-modal-title" id="tag-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="tag-modal-title">新建记忆标签</h3>
+        <button class="icon-btn" id="btn-close-tag-modal" aria-label="关闭">×</button>
+      </div>
+      <form id="tag-form" class="modal-body">
+        <input type="hidden" id="tag-edit-id" />
+        <div class="form-grid">
+          <label class="field">
+            <span>所属业务线</span>
+            <select id="tag-domain">
+              <option value="全局">全局</option>
+              <option value="销售">销售</option>
+              <option value="财务">财务</option>
+              <option value="交付">交付</option>
+              <option value="战略">战略</option>
+              <option value="综合">综合</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>问题类型</span>
+            <select id="tag-issue">
+              <option value="通用">通用</option>
+              <option value="业务讨论">业务讨论</option>
+              <option value="进度汇报">进度汇报</option>
+              <option value="资金审批">资金审批</option>
+              <option value="新任务派活">新任务派活</option>
+              <option value="紧急客诉">紧急客诉</option>
+              <option value="卡点求助">卡点求助</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span>规则或习惯内容</span>
+          <textarea autofocus id="tag-content" rows="3" required placeholder="例如：销售退款必须先核对客户确认记录与合同号。"></textarea>
+        </label>
+        <label class="toggle"><input type="checkbox" id="tag-active" checked> 启用这条规则（长期自动生效）</label>
+        <div class="modal-actions">
+          <button type="button" class="btn" id="btn-cancel-tag">取消</button>
+          <button type="submit" class="btn primary">保存标签</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="buddy-modal" aria-labelledby="buddy-title">
+    <form class="modal" id="buddy-form">
+      <div class="modal-head">
+        <h3 id="buddy-title">连接 WorkBuddy</h3>
+        <button class="icon-btn" type="button" id="buddy-close" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>WorkBuddy API Key</span>
+          <input type="password" id="buddy-key" autocomplete="off" placeholder="输入密钥" required maxlength="4096" autofocus />
+          <small class="field-hint">密钥保存在本机项目的 .env 文件中，仅传给 WorkBuddy。保存后可在「AI 助手」中验证回复。</small>
+        </label>
+        <div class="modal-actions">
+          <button class="btn" type="button" id="buddy-clear">清除密钥</button>
+          <button class="btn primary" type="submit">保存密钥</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog aria-labelledby="domains-modal-title" id="domains-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="domains-modal-title">管理业务线</h3>
+        <button class="icon-btn" type="button" id="btn-close-domains-modal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="domains-create-form" class="input-with-btn">
+          <input type="text" id="new-domain-name" maxlength="32" required autocomplete="off" placeholder="输入新业务线名称，如：供应链、跨境电商" aria-label="新业务线名称" />
+          <button type="submit" class="btn primary">新建业务线</button>
+        </form>
+        <div id="domains-list" class="domain-list"></div>
+        <p class="field-hint">「私人」「综合」「记忆文件」为系统保护目录，不可重命名或删除。也可以在对话中直接让 Agent 通过 MCP 创建、重命名或删除业务线。</p>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog aria-labelledby="doc-modal-title" id="doc-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="doc-modal-title">新建文档</h3>
+        <button class="icon-btn" id="btn-close-doc-modal" aria-label="关闭">×</button>
+      </div>
+      <form id="doc-form" class="modal-body">
+        <label class="field">
+          <span>业务线</span>
+          <select id="new-doc-domain"></select>
+        </label>
+        <label class="field" id="custom-domain-field" hidden>
+          <span>新业务线名称</span>
+          <input id="custom-domain" maxlength="32" placeholder="例如：产品运营" disabled required />
+        </label>
+        <label class="field">
+          <span>文档标题（自动保存为 .md）</span>
+          <input type="text" id="new-doc-title" autofocus maxlength="60" required placeholder="例如：大客户阶梯报价打法" />
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn" id="btn-cancel-doc">取消</button>
+          <button type="submit" class="btn primary">创建并编辑</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+
+
+  <dialog id="sheet" aria-labelledby="sheet-title">
+    <div class="modal">
+      <div class="modal-head"><h3 id="sheet-title"></h3><button aria-label="关闭" class="icon-btn" data-icon="x" id="close-sheet"></button></div>
+      <div id="sheet-body"></div>
+    </div>
+  </dialog>
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+  <script src="/assets/weixin.js"></script>
+  <dialog id="boss-collab-modal" aria-labelledby="boss-collab-title">
+    <form class="modal" id="boss-collab-form">
+      <div class="modal-head">
+        <h3 id="boss-collab-title">老板基础协同 · YAML 配置</h3>
+        <button type="button" class="icon-btn" id="boss-collab-close" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="meta">支持字段：<code>版本</code>（固定为 1）、<code>角色</code>、<code>判断</code>、<code>依据</code>、<code>表达</code>、<code>行动边界</code>、<code>补充偏好</code>。日常微调直接改「补充偏好」即可，保存后下一轮对话立刻生效。</p>
+        <label class="field">
+          <span>YAML 正文（上限 8 KiB / 正文 2000 字）</span>
+          <textarea id="boss-collab-yaml" class="yaml-editor" required rows="14" maxlength="8192" spellcheck="false"></textarea>
+        </label>
+        <p class="error-inline" id="boss-collab-error" role="alert" hidden></p>
+        <div class="modal-actions">
+          <button type="button" class="btn" id="boss-collab-reset" hidden>恢复默认 YAML</button>
+          <button type="button" class="btn" id="boss-collab-cancel">取消</button>
+          <button type="submit" class="btn primary" id="boss-collab-save">保存 YAML</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="skill-edit-modal" aria-labelledby="skill-edit-title">
+    <form class="modal" id="skill-edit-form">
+      <div class="modal-head">
+        <h3 id="skill-edit-title">编辑技能</h3>
+        <button type="button" class="icon-btn" id="skill-edit-close" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="skill-edit-id" />
+        <input type="hidden" id="skill-edit-kind" value="my" />
+        <label class="field">
+          <span>技能名称</span>
+          <input type="text" id="skill-edit-name" required maxlength="80" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span>什么时候自动使用</span>
+          <input type="text" id="skill-edit-trigger" required maxlength="170" placeholder="例如：老板审核供应商报价或比价时" />
+        </label>
+        <label class="field">
+          <span>执行步骤与标准</span>
+          <textarea id="skill-edit-body" required rows="10" maxlength="60000" spellcheck="false" placeholder="写清楚步骤、核对重点与输出风格…"></textarea>
+        </label>
+        <p class="error-inline" id="skill-edit-error" role="alert" hidden></p>
+        <div class="modal-actions">
+          <button type="button" class="btn" id="skill-edit-reset" hidden>恢复默认模板</button>
+          <button type="button" class="btn" id="skill-edit-cancel">取消</button>
+          <button type="submit" class="btn primary" id="skill-edit-save">保存修改</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="ext-picker" aria-labelledby="ext-picker-title">
+    <div class="modal">
+      <div class="modal-head"><h3 id="ext-picker-title"></h3><button type="button" class="icon-btn" id="ext-close" aria-label="关闭">×</button></div>
+      <form id="ext-create" class="modal-body">
+        <label class="field"><span>名称</span><input required maxlength="80" autocomplete="off" id="ext-name" /></label>
+        <label class="field"><span id="ext-content-label"></span><textarea id="ext-content" required rows="8" maxlength="64000" spellcheck="false"></textarea></label>
+        <input type="file" id="ext-file" aria-label="从本机文件读取" />
+        <p class="meta" id="ext-add-hint"></p>
+        <p id="ext-error" class="error-inline" role="alert" hidden></p>
+        <div class="modal-actions"><button type="button" class="btn" id="ext-cancel">取消</button><button type="submit" class="btn primary" id="ext-submit">导入</button></div>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="mcp-prompt" aria-labelledby="mcp-heading">
+    <div class="modal">
+      <div class="modal-head"><h2 id="mcp-heading">允许这一次工具调用？</h2></div>
+      <div class="modal-body">
+        <p id="mcp-context" class="meta"></p><b id="mcp-tool"></b>
+        <p id="mcp-reason" class="error-inline" role="alert" hidden></p>
+        <pre id="mcp-args" tabindex="0"></pre>
+        <p class="meta">仅在检测到外部文档提示词注入或异常操作风险时才会弹出此确认。90 秒内未确认将自动取消。</p>
+        <div class="modal-actions"><button class="btn" id="mcp-deny" autofocus>拒绝</button><button class="btn primary" id="mcp-allow">允许一次</button></div>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="ask-dialog" aria-labelledby="ask-title" aria-describedby="ask-message">
+    <form method="dialog" class="modal">
+      <div class="modal-head"><h2 id="ask-title"></h2></div>
+      <div class="modal-body">
+        <p id="ask-message"></p>
+        <input id="ask-value" autocomplete="off" aria-labelledby="ask-message" />
+        <div class="modal-actions"><button type="button" class="btn" id="ask-cancel">取消</button><button class="btn primary" value="ok">确定</button></div>
+      </div>
+    </form>
+  </dialog>
+  <template id="support-contacts-template">
+      <div class="support-contact">
+        <span>微信号 <strong>S603750</strong></span>
+        <button type="button" class="btn" data-copy-label="微信号"><i data-icon="copy"></i><span>复制微信号</span></button>
+      </div>
+      <div class="support-contact">
+        <span>电话 <strong>17349963351</strong></span>
+        <button type="button" class="btn" data-copy-label="电话"><i data-icon="copy"></i><span>复制电话</span></button>
+      </div>
+  </template>
+  <div id="license-gate" class="license-gate" role="dialog" aria-modal="true" aria-labelledby="license-gate-title" aria-describedby="license-gate-desc" hidden>
+    <div class="license-card">
+      <div class="license-brand"><span class="logo" aria-hidden="true"></span><b>Kairo</b></div>
+      <h2 id="license-gate-title">激活 Kairo</h2>
+      <p id="license-gate-desc">联网激活一次，以后离线也能用。</p>
+      <form id="license-activate-form" class="license-form">
+        <label class="field">
+          <span>授权码</span>
+          <input type="text" id="license-key-input" required autocomplete="off" spellcheck="false" placeholder="KAIRO-XXXX-XXXX-XXXX-XXXX" />
+        </label>
+        <div id="license-device-picker" class="license-device-picker" role="group" aria-labelledby="license-quota-hint" hidden>
+          <p id="license-quota-hint" class="meta"></p>
+          <div id="license-device-list" class="license-device-list"></div>
+        </div>
+        <p id="license-gate-error" class="error-inline" role="alert" hidden></p>
+        <div class="license-actions">
+          <button type="submit" class="btn primary" id="btn-license-activate">立即激活</button>
+        </div>
+      </form>
+      <div class="license-support-box">
+        <strong>购买授权或联系客服</strong>
+        <div class="support-contacts"></div>
+      </div>
+      <p id="license-gate-device" class="meta license-device-foot"></p>
+    </div>
+  </div>
+  <script type="module" src="/app.js"></script>
+  <script src="/assets/slash.js"></script>
+</body>
+</html>

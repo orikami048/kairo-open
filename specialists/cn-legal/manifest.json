@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "cn-legal",
+  "name": "中国公司法务",
+  "shortName": "中国法务",
+  "badge": "法务",
+  "icon": "scale",
+  "accent": "fjord",
+  "description": "面向中国企业老板的常年法务顾问：合同排雷改写、劳动用工合规、新公司法与股权治理、应收账款催收与证据固化。独立隔离运行，不污染普通对话。",
+  "defaultEngine": "default",
+  "roleFile": "role.md",
+  "workflowFile": "workflow.md",
+  "starterPrompts": [
+    "帮我审查这份客户/供应商合同，按高危红线列出风险点并给可直接替换的修改条款",
+    "有员工提出离职/补偿争议，帮我按所在城市口径评估合规路径、补偿测算与谈话要点",
+    "客户逾期未回款，帮我起草一份专业克制的书面催款函，并列出需要提前固化的证据清单",
+    "按新《公司法》帮我梳理公司股权代持、实缴期限与股东退出协议的核心风险"
+  ],
+  "onboarding": {
+    "intro": "回答 5 个简短问题，法务助手将结合你所在城市与行业定制专属法务档案与红线审查清单。",
+    "questions": [
+      { "id": "industry", "label": "所属行业与主营业务", "placeholder": "例如：软件 SaaS / 电力工程 / 跨境电商 / 硬件制造" },
+      { "id": "region", "label": "公司注册城市与园区", "placeholder": "例如：浙江杭州余杭区 / 广东深圳南山区 / 上海浦东" },
+      { "id": "entity", "label": "主体类型与股权结构", "placeholder": "例如：有限责任公司、2 位创始人、有期权池" },
+      { "id": "team", "label": "团队规模与用工方式", "placeholder": "例如：25 人全职 + 5 名外包/兼职" },
+      { "id": "focus", "label": "最常踩坑或最关心的法务场景", "placeholder": "例如：客户回款拖欠、供应商违约、劳动仲裁、知识产权" }
+    ]
+  },
+  "capabilities": ["office", "boss-dispatch"],
+  "optionalBindings": ["plugin:feishu-mcp"],
+  "reviewScopes": ["contract", "quotation", "labor"],
+  "disclaimer": "本助手输出严格区分「法规依据」「实务建议」与「待执业律师复核」，重大诉讼或大额签约请由执业律师最终把关。"
+}
